@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Super Productivity Dashboard — Offline IndexedDB Version</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body{font-family:'Hind Siliguri',sans-serif;background:#f4f7fe;margin:0;color:#1E3A8A}
+  header{background:linear-gradient(90deg,#2563eb,#1E3A8A);color:#fff;padding:20px;text-align:center;font-weight:700}
+  .tabs{display:flex;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .tab-btn{background:#2563eb;color:#fff;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600;transition:.3s}
+  .tab-btn:hover,.active-tab{background:#1E3A8A}
+  section{display:none;background:#fff;max-width:1100px;margin:20px auto;padding:20px;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+  section.active{display:block}
+  h2{color:#2563eb;border-left:5px solid #1E3A8A;padding-left:10px}
+  input,textarea,select{width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{border:1px solid #ddd;padding:8px;text-align:center}
+  th{background:#1E3A8A;color:#fff}
+  button{background:#2563eb;color:#fff;border:none;padding:8px 12px;margin:4px;border-radius:6px;cursor:pointer}
+  button:hover{background:#1E3A8A}
+  .progress-bar{height:20px;background:#2563eb;border-radius:10px;margin-top:10px;width:0%;transition:width .3s;color:#fff;text-align:center;font-weight:600}
+  .chart-container{display:flex;justify-content:center;margin-top:10px}
+  #progressChart{max-width:300px;height:100px !important;}
+  footer{text-align:center;padding:20px;color:#555;margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Super Productivity Dashboard</h1>
+  <p>চিন্তা নয়, কাজের তালিকা — তোমার হাতে, তোমার স্ক্রিনে⚙️</p>
+</header>
+<div class="tabs">
+  <button class="tab-btn" onclick="openTab('daily')">দৈনিক</button>
+  <button class="tab-btn" onclick="openTab('weekly')">সাপ্তাহিক</button>
+  <button class="tab-btn" onclick="openTab('monthly')">মাসিক</button>
+</div>
+<section id="daily" class="active">
+  <h2>🗓️ দৈনিক কাজ</h2>
+  <input id="taskInput" placeholder="আজকের কাজ লিখুন" />
+  <select id="priority"><option>লো</option><option>মিডিয়াম</option><option>হাই</option></select>
+  <input type="date" id="deadline" />
+  <button onclick="addTask()">কাজ যুক্ত করুন</button>
+  <table id="taskTable"><tr><th>কাজ</th><th>প্রাধান্য</th><th>শেষ সময়</th><th>অবস্থা</th><th>অ্যাকশন</th></tr></table>
+  <h3>📝 দৈনিক নোট</h3>
+  <textarea id="dailyNote"></textarea><button onclick="addNote('daily')">নোট যুক্ত করুন</button>
+  <div id="dailyNoteList"></div>
+  <h3>📊 অগ্রগতি</h3>
+  <p>সম্পন্ন: <span id="doneCount">0</span> / <span id="totalCount">0</span></p>
+  <div class="progress-bar" id="progressBar">0% সম্পন্ন</div>
+  <div class="chart-container"><canvas id="progressChart"></canvas></div>
+</section>
+<section id="weekly">
+  <h2>📅 সাপ্তাহিক পরিকল্পনা</h2>
+  <input id="weeklyTask" placeholder="সাপ্তাহিক কাজ লিখুন" />
+  <input type="date" id="weeklyDate" />
+  <button onclick="addSharedTask('weekly')">কাজ যুক্ত করুন</button>
+  <textarea id="weeklyPlan"></textarea><button onclick="addNote('weekly')">নোট যুক্ত করুন</button>
+  <div id="weeklyList"></div>
+</section>
+<section id="monthly">
+  <h2>📆 মাসিক পরিকল্পনা</h2>
+  <input id="monthlyTask" placeholder="মাসিক কাজ লিখুন" />
+  <input type="date" id="monthlyDate" />
+  <button onclick="addSharedTask('monthly')">কাজ যুক্ত করুন</button>
+  <textarea id="monthlyPlan"></textarea><button onclick="addNote('monthly')">নোট যুক্ত করুন</button>
+  <div id="monthlyList"></div>
+</section>
+<footer>© ২০২৫ Nasrul Ahsan Nayem</footer>
+<script>
+let db;const request=indexedDB.open('SuperPlannerDB',1);
+request.onupgradeneeded=e=>{db=e.target.result;db.createObjectStore('planner',{keyPath:'id'});};
+request.onsuccess=e=>{db=e.target.result;restoreAll();};
+function saveData(id,value){if(!db)return;const tx=db.transaction('planner','readwrite');tx.objectStore('planner').put({id,value});}
+function loadData(id,cb){const tx=db.transaction('planner','readonly');const req=tx.objectStore('planner').get(id);req.onsuccess=()=>req.result?cb(req.result.value):null;}
+
+function autoBackup(){const data={tasks:document.getElementById('taskTable').innerHTML,dailyNotes:document.getElementById('dailyNoteList').innerHTML,weekly:document.getElementById('weeklyList').innerHTML,monthly:document.getElementById('monthlyList').innerHTML};saveData('backup',data);}
+setInterval(autoBackup,60000);
+
+function restoreAll(){loadData('backup',d=>{if(!d)return;document.getElementById('taskTable').innerHTML=d.tasks;document.getElementById('dailyNoteList').innerHTML=d.dailyNotes;document.getElementById('weeklyList').innerHTML=d.weekly;document.getElementById('monthlyList').innerHTML=d.monthly;updateProgress();});}
+
+function openTab(id){document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active-tab'));document.querySelector(`.tab-btn[onclick*=${id}]`).classList.add('active-tab');updateProgress();}
+
+function addTask(){const t=document.getElementById('taskInput').value,p=document.getElementById('priority').value,d=document.getElementById('deadline').value;if(!t)return alert('⚠️ কাজের নাম লিখুন');const table=document.getElementById('taskTable');const r=table.insertRow();r.insertCell(0).innerText=t;r.insertCell(1).innerText=p;r.insertCell(2).innerText=d;r.insertCell(3).innerText='❌';r.insertCell(4).innerHTML='<button onclick="markDone(this)">✅</button><button onclick="undoTask(this)">↩️</button><button onclick="del(this)">🗑️</button>';document.getElementById('taskInput').value='';updateProgress();autoBackup();}
+function markDone(b){const r=b.closest('tr');r.cells[3].innerText='✅';r.classList.add('completed');updateProgress();autoBackup();}
+function undoTask(b){const r=b.closest('tr');if(r.cells[3].innerText==='✅'){r.cells[3].innerText='❌';r.classList.remove('completed');updateProgress();autoBackup();}}
+function del(b){b.closest('tr').remove();updateProgress();autoBackup();}
+
+function addNote(type){const id=type+'NoteList';const txt=document.getElementById(type+'Note')?document.getElementById(type+'Note').value:document.getElementById(type+'Plan').value;if(!txt)return alert('⚠️ নোট লিখুন');const div=document.createElement('div');div.className='note-item';div.innerHTML=`<p>${txt}</p><button onclick="this.parentNode.remove();autoBackup();">🗑️</button>`;document.getElementById(id).appendChild(div);if(document.getElementById(type+'Note'))document.getElementById(type+'Note').value='';if(document.getElementById(type+'Plan'))document.getElementById(type+'Plan').value='';autoBackup();}
+
+function addSharedTask(type){const task=document.getElementById(type+'Task').value,deadline=document.getElementById(type+'Date').value;if(!task)return alert('⚠️ কাজের নাম লিখুন');const c=document.getElementById(type+'List');const div=document.createElement('div');div.className='note-item';div.innerHTML=`<p>${task} — শেষ সময়: ${deadline||'নির্ধারিত নয়'}</p>`;c.appendChild(div);addTaskToTable(task,'মিডিয়াম',deadline);document.getElementById(type+'Task').value='';updateProgress();autoBackup();}
+function addTaskToTable(t,p,d){const table=document.getElementById('taskTable');const r=table.insertRow();r.insertCell(0).innerText=t;r.insertCell(1).innerText=p;r.insertCell(2).innerText=d;r.insertCell(3).innerText='❌';r.insertCell(4).innerHTML='<button onclick="markDone(this)">✅</button><button onclick="undoTask(this)">↩️</button><button onclick="del(this)">🗑️</button>';}
+
+let chart;function updateProgress(){const rows=[...document.querySelectorAll('#taskTable tr')].slice(1);const total=rows.length;const done=rows.filter(r=>r.cells[3]&&r.cells[3].innerText==='✅').length;const pending=Math.max(total-done,0);const percent=total?Math.round((done/total)*100):0;document.getElementById('doneCount').innerText=done;document.getElementById('totalCount').innerText=total;const bar=document.getElementById('progressBar');bar.style.width=percent+'%';bar.textContent=percent+'% সম্পন্ন';renderChart(done,pending);}
+function renderChart(d,p){const ctx=document.getElementById('progressChart').getContext('2d');if(chart)chart.destroy();chart=new Chart(ctx,{type:'doughnut',data:{labels:['সম্পন্ন','বাকি'],datasets:[{data:[d,p],backgroundColor:['#2563eb','#ef4444']}]},options:{plugins:{legend:{display:false}}}});}
+</script>
+</body>
+</html>
